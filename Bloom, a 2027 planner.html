@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bloom, a 2027 planner</title>
+<meta name="claude:search" content="A soft botanical 2027 planner with year, month, week and day views. Plan each date, keep a wish list, write notes and a diary. Blush, plum and sage colours.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F8EDEF;--card:#FFFBFA;--ink:#4A2C3D;--rose:#A84E6B;--sage:#7E917A;--line:#E7CDD4;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#241A21;--card:#31242D;--ink:#F5E6EB;--rose:#E39BB1;--sage:#A9BEA4;--line:#4E3A47;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#241A21;--card:#31242D;--ink:#F5E6EB;--rose:#E39BB1;--sage:#A9BEA4;--line:#4E3A47;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",sans-serif}
+main{max-width:1000px;margin:auto;padding:20px 14px}h1,h2,h3{font-family:"Cormorant Garamond",serif;font-weight:600;margin:0}
+h1{font-size:2.6rem;text-align:center;font-style:italic;font-weight:500}h2{font-size:1.9rem}h3{font-size:1.3rem}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;min-height:40px}:focus-visible{outline:2px solid var(--rose)}
+nav,.bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;margin:12px 0}.bar{justify-content:space-between}
+nav button,.pill{border:1px solid var(--line);border-radius:99px;padding:4px 14px;background:var(--card)}nav [aria-current=true]{background:var(--rose);color:var(--card)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:10px 0}
+.year{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.arch{border-radius:120px 120px 18px 18px;padding-top:26px;text-align:center;margin:0}
+.mini,.month{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.mini{font-size:.75rem;margin-top:8px}
+.month{grid-template-columns:36px repeat(7,minmax(0,1fr));gap:4px}.month>button{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:70px;padding:4px;text-align:left;vertical-align:top;overflow:hidden}
+.month>.wk{color:var(--sage);padding:0;text-align:center;font-weight:700}.month small{display:block;font-size:.7rem;white-space:nowrap;overflow:hidden;color:var(--rose)}
+.has{color:var(--rose);font-weight:700;text-decoration:underline}
+textarea,input[type=text],input[type=date]{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);padding:8px 0}
+textarea{min-height:120px;resize:vertical;line-height:32px;border:0;background:repeating-linear-gradient(transparent 0 31px,var(--line) 31px 32px);background-attachment:local;padding:0}textarea.tall{min-height:420px}
+.item{display:flex;gap:10px;align-items:center}.item input{accent-color:var(--sage);width:20px;height:20px}.item span{flex:1;overflow-wrap:anywhere}.done{text-decoration:line-through;opacity:.55}
+form{display:flex;gap:8px}#status{text-align:center;color:var(--sage);min-height:24px;margin:0}
+</style></head><body><main><h1>Bloom 2027</h1><nav id="nav"></nav><p id="status" role="status">Opening your planner…</p><div id="view"></div></main>
+<script>
+const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),date=k=>new Date(k+'T12:00');
+const add=(k,n)=>{const d=date(k);d.setDate(d.getDate()+n);return key(d)},fmt=(k,o)=>date(k).toLocaleDateString('en-GB',o);
+const monday=k=>add(k,-((date(k).getDay()+6)%7));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let tab='Year',sel=new Date().getFullYear()===2027?key(new Date()):'2027-01-01',S={},col=null,ready=false;
+const timers={},chains={};
+const doc=id=>S[id]||(S[id]={});
+const list=n=>n==='wish'?(doc('extra').wish||(doc('extra').wish=[])):((doc(n.slice(0,7)).p||(doc(n.slice(0,7)).p={}))[n]||(doc(n.slice(0,7)).p[n]=[]));
+const plans=k=>S[k.slice(0,7)]?.p?.[k]||[];
+function write(id){clearTimeout(timers[id]);delete timers[id];
+  chains[id]=(chains[id]||Promise.resolve()).then(async()=>{try{if(col)await col.doc(id).set(JSON.parse(JSON.stringify(S[id])));else localStorage.setItem('bloom2027',JSON.stringify(S));$('#status').textContent='Saved'}catch{$('#status').textContent='Not saved. Keep this page open and edit again to retry.'}})}
+function save(id){$('#status').textContent='Saving…';clearTimeout(timers[id]);timers[id]=setTimeout(()=>write(id),700)}
+document.addEventListener('visibilitychange',()=>Object.keys(timers).forEach(write));
+const items=n=>list(n).map((x,i)=>`<div class="item"><input type="checkbox" data-n="${n}" data-i="${i}"${x.d?' checked':''} aria-label="Done"><span class="${x.d?'done':''}">${esc(x.t)}</span><button data-del="${n}" data-i="${i}" aria-label="Remove">✕</button></div>`).join('');
+const adder=(n,h)=>`<form data-add="${n}"><input type="text" placeholder="${h}" aria-label="${h}"><button class="pill">Add</button></form>`;
+const bar=(title,step)=>`<div class="bar"><button class="pill" data-step="${-step}">Previous</button><h2>${title}</h2><button class="pill" data-step="${step}">Next</button></div>`;
+const go=(k,t,html,cls='')=>`<button class="${cls}" data-day="${k}" data-go="${t}">${html}</button>`;
+const lead=m=>(new Date(2027,m,1).getDay()+6)%7,len=m=>new Date(2027,m+1,0).getDate();
+const views={
+Year:()=>`<div class="year">${[...Array(12)].map((_,m)=>{const k=`2027-${pad(m+1)}-01`;return `<section class="card arch">${go(k,'Month',`<h3>${fmt(k,{month:'long'})}</h3>`)}<div class="mini">${[...'MTWTFSS'].map(x=>`<b>${x}</b>`).join('')}${'<i></i>'.repeat(lead(m))}${[...Array(len(m))].map((_,i)=>{const d=add(k,i);return `<span class="${plans(d).length?'has':''}">${i+1}</span>`}).join('')}</div></section>`}).join('')}</div>`,
+Month:()=>{const id=sel.slice(0,7),first=id+'-01',start=monday(first),m=date(first).getMonth();let h='<i></i>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<b>${x}</b>`).join('');
+  for(let w=start,n=1;n<=6&&(n===1||date(w).getMonth()===m);w=add(w,7),n++){h+=go(w,'Week','›','wk');for(let i=0;i<7;i++){const d=add(w,i);h+=date(d).getMonth()===m?go(d,'Day',date(d).getDate()+plans(d).slice(0,2).map(x=>`<small>${esc(x.t)}</small>`).join('')):'<i></i>'}}
+  return bar(fmt(first,{month:'long',year:'numeric'}),'m')+`<div class="month">${h}</div><section class="card"><h3>This month’s intentions</h3><textarea data-doc="${id}" data-f="g" aria-label="Intentions">${esc(S[id]?.g||'')}</textarea></section>`},
+Week:()=>{const w=monday(sel);return bar('Week of '+fmt(w,{day:'numeric',month:'long'}),'w')+[...Array(7)].map((_,i)=>{const d=add(w,i);return `<section class="card">${go(d,'Day',`<h3>${fmt(d,{weekday:'long',day:'numeric',month:'short'})}</h3>`)}${items(d)}${adder(d,'Add a plan')}</section>`}).join('')},
+Day:()=>bar(fmt(sel,{weekday:'long',day:'numeric',month:'long'}),'d')+`<section class="card"><h3>Plans</h3>${items(sel)}${adder(sel,'Add a plan')}</section><div class="bar">${go(sel,'Diary','Write in today’s diary','pill')}</div>`,
+'Wish list':()=>`<section class="card"><h2>Wish list</h2>${items('wish')}${adder('wish','I wish for…')}</section>`,
+Notes:()=>`<section class="card"><h2>Notes</h2><textarea class="tall" data-doc="extra" data-f="notes" aria-label="Notes">${esc(S.extra?.notes||'')}</textarea></section>`,
+Diary:()=>bar(fmt(sel,{day:'numeric',month:'long'}),'d')+`<section class="card"><input type="date" id="pick" value="${sel}" aria-label="Diary date"><h3>Dear diary</h3><textarea class="tall" data-doc="${sel.slice(0,7)}" data-j="${sel}" aria-label="Diary entry">${esc(S[sel.slice(0,7)]?.j?.[sel]||'')}</textarea></section>`};
+function render(){$('#nav').innerHTML=Object.keys(views).map(t=>`<button data-go="${t}" aria-current="${t===tab}">${t}</button>`).join('');$('#view').innerHTML=ready?views[tab]():''}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ready)return;const{go:g,day,step,del,i}=b.dataset;
+  if(g){tab=g;if(day)sel=day;render();scrollTo(0,0)}
+  else if(step){const n=step.startsWith('-')?-1:1,u=step.slice(-1);if(u==='m'){const d=date(sel);d.setDate(1);d.setMonth(d.getMonth()+n);sel=key(d)}else sel=add(sel,u==='w'?7*n:n);render()}
+  else if(del){list(del).splice(+i,1);save(del==='wish'?'extra':del.slice(0,7));render()}});
+document.addEventListener('submit',e=>{e.preventDefault();const n=e.target.dataset.add,t=e.target.querySelector('input').value.trim();if(!t)return;list(n).push({t,d:false});save(n==='wish'?'extra':n.slice(0,7));render()});
+document.addEventListener('change',e=>{const{n,i}=e.target.dataset;if(n){list(n)[i].d=e.target.checked;save(n==='wish'?'extra':n.slice(0,7));render()}else if(e.target.id==='pick'&&e.target.value){sel=e.target.value;render()}});
+document.addEventListener('input',e=>{const{doc:id,f,j}=e.target.dataset;if(!id)return;if(j)(doc(id).j||(doc(id).j={}))[j]=e.target.value;else doc(id)[f]=e.target.value;save(id)});
+render();
+(async()=>{try{
+  const db=await window.claude?.use('db'),user=await window.claude?.use('user'),uid=db&&user?await user.id():null;
+  if(uid){col=db.collection('data/users/'+uid);const snap=await col.get();snap.docs.forEach(d=>S[d.id]=JSON.parse(JSON.stringify(d.data())));$('#status').textContent=''}
+  else{try{S=JSON.parse(localStorage.getItem('bloom2027'))||{}}catch{}$('#status').textContent='Saving in this browser only'}
+  ready=true;render()}catch{$('#status').textContent='Your planner could not load. Reload the page to try again.'}})();
+</script></body></html>
